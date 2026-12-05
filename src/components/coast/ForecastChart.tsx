@@ -64,7 +64,11 @@ export function ForecastChart({ region }: { region: Region }) {
   return (
     <div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label={`Projected retreat by ${END_YEAR}`} value={`${fmt(projected)} m`} tone="text-loss" />
+        <Stat
+          label={`Projected retreat by ${END_YEAR}`}
+          value={`${fmt(projected)} m`}
+          tone="text-loss"
+        />
         <Stat label="With recommended actions" value={`${fmt(mitigated)} m`} tone="text-safe" />
         <Stat
           label="Retreat avoided"
@@ -97,7 +101,12 @@ export function ForecastChart({ region }: { region: Region }) {
               x={CURRENT_YEAR}
               stroke="var(--muted-foreground)"
               strokeDasharray="3 4"
-              label={{ value: "Today", position: "top", fill: "var(--muted-foreground)", fontSize: 11 }}
+              label={{
+                value: "Today",
+                position: "top",
+                fill: "var(--muted-foreground)",
+                fontSize: 11,
+              }}
             />
             <Area
               dataKey="band"

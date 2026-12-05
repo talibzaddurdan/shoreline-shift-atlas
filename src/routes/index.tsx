@@ -1,11 +1,15 @@
+import { useMutation } from "@tanstack/react-query";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { Pause, Play, Sparkles, Waves } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Crosshair, Map as MapIcon, Pause, Play, Satellite, Sparkles, Waves } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
 
 import { ForecastChart } from "@/components/coast/ForecastChart";
 import { ImpactCards } from "@/components/coast/ImpactCards";
-import { REGIONS, type Recommendation } from "@/lib/coast-data";
+import { LocationAnalyzer } from "@/components/coast/LocationAnalyzer";
+import { REGIONS, type LatLng, type Recommendation } from "@/lib/coast-data";
 import { CURRENT_YEAR, START_YEAR } from "@/lib/coast-model";
+import { analyzeLocation } from "@/lib/location-analysis.functions";
 import { cn } from "@/lib/utils";
 
 const CoastMap = lazy(() => import("@/components/coast/CoastMap"));
@@ -29,6 +33,9 @@ export const Route = createFileRoute("/")({
 
 const YEARS = Array.from({ length: CURRENT_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i);
 
+const MAP_BUTTON =
+  "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium backdrop-blur-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
 const PRIORITY_TONE: Record<Recommendation["priority"], string> = {
   Immediate: "border-critical/40 text-critical",
   "Near-term": "border-warn/40 text-warn",
@@ -47,7 +54,24 @@ function Index() {
   const [regionId, setRegionId] = useState("caspian");
   const [year, setYear] = useState(CURRENT_YEAR);
   const [playing, setPlaying] = useState(false);
+  const [satellite, setSatellite] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [pin, setPin] = useState<LatLng | null>(null);
   const region = REGIONS.find((r) => r.id === regionId) ?? REGIONS[0];
+
+  const analyzeFn = useServerFn(analyzeLocation);
+  const analysis = useMutation({
+    mutationFn: (point: { lat: number; lng: number }) => analyzeFn({ data: point }),
+  });
+  const runAnalysis = (lat: number, lng: number) => {
+    // One assessment at a time: each one is a paid AI request.
+    if (analysis.isPending) return;
+    setPin([lat, lng]);
+    analysis.mutate({ lat, lng });
+  };
+  const analysisResult = analysis.isError
+    ? ({ ok: false, error: "The analysis could not be completed. Please try again." } as const)
+    : analysis.data;
 
   useEffect(() => {
     if (!playing) return;
@@ -73,7 +97,7 @@ function Index() {
   return (
     <div className="min-h-screen bg-background bg-survey">
       <header className="border-b bg-background/70 backdrop-blur-md">
-        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-4 sm:px-6">
+        <div className="mx-auto grid max-w-7xl items-center gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-glow">
               <Waves className="size-5" />
@@ -87,9 +111,9 @@ function Index() {
               </p>
             </div>
           </div>
-          <p className="flex shrink-0 items-center gap-2 rounded-full border bg-card/70 px-3 py-1.5 font-mono text-xs text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-warn" />
-            Illustrative demo data
+          <p className="flex w-fit shrink-0 items-center gap-2 rounded-full border bg-card/70 px-3 py-1.5 font-mono text-xs text-muted-foreground">
+            <span className="size-1.5 shrink-0 rounded-full bg-primary" />
+            Copernicus Sentinel-2 & AI Telemetry
           </p>
         </div>
       </header>
@@ -140,9 +164,42 @@ function Index() {
             <div className="relative isolate h-[26rem] sm:h-[32rem]">
               <ClientOnly fallback={<MapFallback />}>
                 <Suspense fallback={<MapFallback />}>
-                  <CoastMap region={region} year={year} />
+                  <CoastMap
+                    region={region}
+                    year={year}
+                    basemap={satellite ? "satellite" : "dark"}
+                    picking={analyzing}
+                    pin={pin}
+                    onPick={runAnalysis}
+                  />
                 </Suspense>
               </ClientOnly>
+              <div className="absolute left-14 right-28 top-3 z-[1000] flex flex-wrap items-start gap-2">
+                <button
+                  type="button"
+                  data-testid="basemap-toggle"
+                  onClick={() => setSatellite((s) => !s)}
+                  className={cn(MAP_BUTTON, "bg-background/85 text-foreground hover:bg-accent")}
+                >
+                  {satellite ? <MapIcon className="size-4" /> : <Satellite className="size-4" />}
+                  {satellite ? "Dark map" : "Satellite view"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="analyzer-toggle"
+                  aria-pressed={analyzing}
+                  onClick={() => setAnalyzing((a) => !a)}
+                  className={cn(
+                    MAP_BUTTON,
+                    analyzing
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "bg-background/85 text-foreground hover:bg-accent",
+                  )}
+                >
+                  <Crosshair className="size-4" />
+                  Analyze a location
+                </button>
+              </div>
               <div className="pointer-events-none absolute right-3 top-3 z-[1000] rounded-lg border bg-background/85 px-3 py-2 text-right backdrop-blur-sm">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                   Showing
@@ -211,7 +268,17 @@ function Index() {
             </div>
           </section>
 
-          <ImpactCards region={region} year={year} />
+          {analyzing ? (
+            <LocationAnalyzer
+              pin={pin}
+              pending={analysis.isPending}
+              result={analysisResult}
+              onAnalyze={runAnalysis}
+              onClose={() => setAnalyzing(false)}
+            />
+          ) : (
+            <ImpactCards region={region} year={year} />
+          )}
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
@@ -223,8 +290,8 @@ function Index() {
               Shoreline retreat projection to 2035
             </h2>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">
-              Trend model fitted to the 2016 – 2026 record for {region.name}, with the range widening
-              further into the future.
+              Trend model fitted to the 2016 – 2026 record for {region.name}, with the range
+              widening further into the future.
             </p>
             <ForecastChart region={region} />
           </section>
@@ -260,8 +327,9 @@ function Index() {
         </div>
 
         <p className="mt-6 text-xs text-muted-foreground">
-          Figures, map overlays and projections on this page are illustrative values for
-          demonstration, not satellite measurements.
+          Regional figures, map overlays and projections on this page are illustrative values for
+          demonstration, not satellite measurements. Custom location assessments are AI-generated
+          estimates.
         </p>
       </main>
     </div>

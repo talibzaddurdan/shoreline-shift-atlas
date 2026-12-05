@@ -169,6 +169,16 @@
   stroke-opacity: 1;
   fill: none;
 }
+.cs-pin {
+  fill: var(--primary);
+  fill-opacity: 1;
+  stroke: var(--foreground);
+  stroke-width: 3;
+}
+.leaflet-container.cs-picking,
+.leaflet-container.cs-picking .leaflet-interactive {
+  cursor: crosshair;
+}
 .leaflet-container .leaflet-bar a,
 .leaflet-container .leaflet-bar a:hover {
   background: var(--card);

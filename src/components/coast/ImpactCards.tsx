@@ -55,7 +55,11 @@ export function ImpactCards({ region, year }: { region: Region; year: number }) 
 
   return (
     <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-      <Panel testId="card-area" icon={<Droplets className="size-4" />} label="Total water area lost">
+      <Panel
+        testId="card-area"
+        icon={<Droplets className="size-4" />}
+        label="Total water area lost"
+      >
         <p className="mt-4 font-display text-4xl font-semibold tabular-nums text-foreground">
           {fmt(now.areaKm2)}
           <span className="ml-1.5 text-base font-medium text-muted-foreground">km²</span>

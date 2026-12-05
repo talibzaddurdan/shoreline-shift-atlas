@@ -33,4 +33,6 @@ use the editor.
 - The map (`src/components/coast/CoastMap.tsx`) imports Leaflet and MapLibre, so it loads only through `React.lazy` behind `<ClientOnly>`; never import it statically. Why: those libraries crash server rendering.
 - Region figures live in `src/lib/coast-data.ts` and all calculations in `src/lib/coast-model.ts` (pure, tested in `src/test/coast-model.test.ts`); components only display. Why: one place to swap illustrative data for real data.
 - The app is dark-only: `:root` and `.dark` share one palette in `src/styles.css`. Why: the dashboard was designed as a dark scientific UI.
+- The custom location analyzer's shared types, coordinate parsing and CSV live in `src/lib/location-report.ts` (pure, tested in `src/test/location-report.test.ts`); the AI call is in `src/lib/location-analysis.server.ts`, reached only through the server function in `location-analysis.functions.ts`. Why: keeps the AI key and prompt on the server.
+- Report files are built in the browser before the click (`location-report-pdf.ts`, loaded on demand) and saved with `deliverFile` from `src/lib/download.ts`. Why: downloads started after an await are blocked on iOS.
 - Leaflet shapes are coloured by CSS classes (`cs-*`) in `src/styles.css`, not inline colours. Why: keeps map colours on the design tokens.
