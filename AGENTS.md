@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- The map (`src/components/coast/CoastMap.tsx`) imports Leaflet and MapLibre, so it loads only through `React.lazy` behind `<ClientOnly>`; never import it statically. Why: those libraries crash server rendering.
+- Region figures live in `src/lib/coast-data.ts` and all calculations in `src/lib/coast-model.ts` (pure, tested in `src/test/coast-model.test.ts`); components only display. Why: one place to swap illustrative data for real data.
+- The app is dark-only: `:root` and `.dark` share one palette in `src/styles.css`. Why: the dashboard was designed as a dark scientific UI.
+- Leaflet shapes are coloured by CSS classes (`cs-*`) in `src/styles.css`, not inline colours. Why: keeps map colours on the design tokens.
